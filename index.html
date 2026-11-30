@@ -32,7 +32,7 @@
 
         <!-- 상단 내비게이션 -->
         <nav aria-label="메인 메뉴">
-            <a href="#mode" class="active">모드 선택</a>
+            <a href="#mode">모드 선택</a>
             <a href="#script">대본</a>
             <a href="#practice">연습</a>
             <a href="#result">결과</a>
@@ -41,7 +41,7 @@
 
     <main>
         <!-- 1. 모드 선택 화면 -->
-        <section id="mode">
+        <section id="mode" >
             <h1>모드를 선택하세요</h1>
 
             <div class="mode-cards">
@@ -99,23 +99,7 @@
 
                 <!-- 대본 파일 업로드 -->
                 <div class="file-upload">
-                    <label for="docs-url" class="visually-hidden">
-                        Google Docs 링크
-                    </label>
-
-                    <input type="url" id="docs-url"
-                        placeholder="Google Docs 링크 입력">
-
-                    <button type="button" id="docs-import-btn">
-                        불러오기
-                    </button>
-
-                    <label for="script-file" class="visually-hidden">
-                        대본 파일 업로드
-                    </label>
-
-                    <input type="file" id="script-file"
-                        accept=".doc,.docx,.txt">
+                    <input type="file" id="script-file" aria-label="대본 파일 업로드" accept=".doc,.docx,.txt">
                 </div>
             </div>
 
@@ -123,6 +107,10 @@
             <textarea id="script-input"
                 aria-label="발표 대본"
                 placeholder="대본을 붙여 넣거나 직접 입력하세요."></textarea>
+
+            <p id="character-count" class="character-count" aria-live="polite">
+                글자 수: 0자 (공백 제외)
+            </p>
 
             <!-- 대본 확인 영역 -->
             <div class="script-confirm">
@@ -269,8 +257,9 @@
 
                 <!-- 하이라이트 표시 버튼 -->
                 <button type="button" id="highlight-toggle"
-                    class="sidebar-box">
-                    하이라이트 표시
+                    class="sidebar-box highlight-toggle" aria-pressed="true">
+                    <span>하이라이트 표시</span>
+                    <span class="checkbox-ui" aria-hidden="true"></span>
                 </button>
 
                 <!-- 마이크 인식 상태 -->
@@ -552,26 +541,28 @@
                     </div>
 
                     <!-- 연습 기록 테이블 -->
-                    <table class="history-table"
-                        aria-labelledby="history-heading">
+                    <div class="history-table-wrap">
+                        <table class="history-table"
+                            aria-labelledby="history-heading">
 
-                        <caption class="visually-hidden">
-                            날짜별 발표 속도 및 정면 응시율 기록
-                        </caption>
+                            <caption class="visually-hidden">
+                                날짜별 발표 속도 및 정면 응시율 기록
+                            </caption>
 
-                        <thead>
-                            <tr>
-                                <th scope="col">날짜</th>
-                                <th scope="col">속도</th>
-                                <th scope="col">응시율</th>
-                                <th scope="col">판정</th>
-                            </tr>
-                        </thead>
+                            <thead>
+                                <tr>
+                                    <th scope="col">날짜</th>
+                                    <th scope="col">속도</th>
+                                    <th scope="col">응시율</th>
+                                    <th scope="col">판정</th>
+                                </tr>
+                            </thead>
 
-                        <!-- 실제 연습 기록 표시 영역 -->
-                        <tbody id="history-list">
-                        </tbody>
-                    </table>
+                            <!-- 실제 연습 기록 표시 영역 -->
+                            <tbody id="history-list">
+                            </tbody>
+                        </table>
+                    </div>
 
                     <!-- 이전 연습과 비교 -->
                     <p id="practice-feedback" class="history-feedback">
