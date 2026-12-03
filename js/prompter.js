@@ -1,7 +1,7 @@
 ﻿// 담당: 신재연
 // 어절 하이라이트, 재생/일시정지/재시작
 
-const DEFAULT_PAUSE_MS = 500;
+const DEFAULT_PAUSE_MS = 500; //기본 쉼시간 500ms
 const MIN_WORD_MS = 40;
 
 /**
@@ -13,45 +13,72 @@ export function createPrompter({
   scriptText = '',
   targetDurationSec = 180,
   pauseMarkers = [],
+  highlightEnabled = true,
+  breathingEnabled = true,
   onUpdate = () => {},
 } = {}) {
   if (!container) throw new TypeError('A prompter container is required.');
 
-  const words = String(scriptText).trim().split(/\s+/u).filter(Boolean);
-  const pauses = new Map();
-  for (const marker of pauseMarkers) {
-    const index = Number(marker?.afterWordIndex);
-    if (!Number.isInteger(index) || index < 0 || index >= words.length) continue;
-    const ms = Number(marker.durationMs);
-    pauses.set(index, (pauses.get(index) ?? 0) + (Number.isFinite(ms) && ms >= 0 ? ms : DEFAULT_PAUSE_MS));
+  const rawWords = String(scriptText).trim().split(/\s+/u).filter(Boolean);
+  const words = [];
+  for (const token of rawWords) {
+    if (/^[,.!?;:，。、！？；：…]+["'”’」』）\]]*$/u.test(token) && words.length) {
+      words[words.length - 1] += token;
+    } else {
+      words.push(token);
+    }
   }
 
-  const totalPauseMs = [...pauses.values()].reduce((sum, ms) => sum + ms, 0);
+  //문장부호 찾아 마커 추가.
+  const pauses = new Map();
+  words.forEach((word, wordIndex) => {
+    if (/[,.!?;:，。、！？；：…]+["'”’」』）\]]*$/u.test(word)) {
+      pauses.set(wordIndex, DEFAULT_PAUSE_MS); 
+    }
+  });
+  if (Array.isArray(pauseMarkers)) {
+    for (const marker of pauseMarkers) {
+      const wordIndex = Number(marker?.afterWordIndex);
+      if (!Number.isInteger(wordIndex) || wordIndex < 0 || wordIndex >= words.length) continue;
+      const duration = Number(marker.durationMs);
+      pauses.set(wordIndex, Number.isFinite(duration) && duration >= 0 ? duration : DEFAULT_PAUSE_MS);
+    }
+  }
+
+  let highlightOn = Boolean(highlightEnabled);
+  let breathingOn = Boolean(breathingEnabled);
   const requestedMs = Number(targetDurationSec) * 1000;
   const targetMs = Number.isFinite(requestedMs) ? Math.max(0, requestedMs) : 180_000;
   const weights = words.map((word) => Math.max(1, [...word].filter((c) => /[\p{L}\p{N}]/u.test(c)).length));
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-  const readingMs = Math.max(words.length * MIN_WORD_MS, targetMs - totalPauseMs);
-  const wordTimes = weights.map((weight) => totalWeight ? readingMs * weight / totalWeight : 0);
-  const wordElements = [];
 
+  function calculateWordTimes() {
+    const totalPauseMs = breathingOn ? [...pauses.values()].reduce((sum, ms) => sum + ms, 0) : 0;
+    const readingMs = Math.max(words.length * MIN_WORD_MS, targetMs - totalPauseMs);
+    return weights.map((weight) => totalWeight ? readingMs * weight / totalWeight : 0);
+  }
+  let wordTimes = calculateWordTimes();
+
+  const wordElements = [];
+  const markerElements = new Map();
   const fragment = document.createDocumentFragment();
-  words.forEach((word, index) => {
+  words.forEach((word, wordIndex) => {
     const span = document.createElement('span');
     span.className = 'prompter-word';
     span.textContent = word;
     wordElements.push(span);
     fragment.append(span);
 
-    if (pauses.has(index)) {
+    if (pauses.has(wordIndex)) {
       const marker = document.createElement('span');
       marker.className = 'prompter-pause-marker';
       marker.textContent = ' / ';
       marker.setAttribute('aria-label', '숨 고르기');
+      marker.hidden = !breathingOn;
+      markerElements.set(wordIndex, marker);
       fragment.append(marker);
-    } else if (index < words.length - 1) {
-      fragment.append(document.createTextNode(' '));
     }
+    if (wordIndex < words.length - 1) fragment.append(document.createTextNode(' '));
   });
   container.replaceChildren(fragment);
 
@@ -60,11 +87,15 @@ export function createPrompter({
   let timer = null;
   let plannedDelay = 0;
   let scheduledAt = 0;
+  let scheduledReadMs = 0;
+  let scheduledPauseMs = 0;
   let remainingMs = 0;
+  let remainingReadMs = 0;
+  let remainingPauseMs = 0;
 
   function highlight() {
-    wordElements.forEach((element, i) => {
-      const active = i === index && status === 'playing';
+    wordElements.forEach((element, wordIndex) => {
+      const active = highlightOn && wordIndex === index && status === 'playing';
       element.classList.toggle('is-active', active);
       // 스타일시트가 동일한 활성 상태를 추가할 때까지 하이라이트가 계속 표시되도록 함.
       element.style.backgroundColor = active ? '#ffffb0' : '';
@@ -73,7 +104,13 @@ export function createPrompter({
   }
 
   function publish() {
-    onUpdate({ status, currentWordIndex: words.length ? index : -1, totalWords: words.length });
+    onUpdate({
+      status,
+      currentWordIndex: words.length ? index : -1,
+      totalWords: words.length,
+      highlightEnabled: highlightOn,
+      breathingEnabled: breathingOn,
+    });
   }
 
   function advance() {
@@ -90,8 +127,13 @@ export function createPrompter({
     publish();
   }
 
-  function schedule(delay = wordTimes[index] + (pauses.get(index) ?? 0)) {
-    plannedDelay = Math.max(0, delay);
+  //마커 쉼시간을 어절 이동 시간에 더함.
+  function schedule(readMs = wordTimes[index], pauseMs = breathingOn ? pauses.get(index) ?? 0 : 0) {
+    scheduledReadMs = Math.max(0, readMs);
+    scheduledPauseMs = Math.max(0, pauseMs);
+    plannedDelay = scheduledReadMs + scheduledPauseMs;
+    remainingReadMs = scheduledReadMs;
+    remainingPauseMs = scheduledPauseMs;
     remainingMs = plannedDelay;
     scheduledAt = performance.now();
     clearTimeout(timer);
@@ -110,7 +152,10 @@ export function createPrompter({
 
   function pause() {
     if (status !== 'playing') return;
-    remainingMs = Math.max(0, plannedDelay - (performance.now() - scheduledAt));
+    const elapsed = performance.now() - scheduledAt;
+    remainingReadMs = Math.max(0, scheduledReadMs - elapsed);
+    remainingPauseMs = Math.max(0, scheduledPauseMs - Math.max(0, elapsed - scheduledReadMs));
+    remainingMs = remainingReadMs + remainingPauseMs;
     clearTimeout(timer);
     timer = null;
     status = 'paused';
@@ -122,7 +167,7 @@ export function createPrompter({
     if (status !== 'paused') return;
     status = 'playing';
     highlight();
-    schedule(remainingMs);
+    schedule(remainingReadMs, breathingOn ? remainingPauseMs : 0);
     publish();
   }
 
@@ -137,6 +182,51 @@ export function createPrompter({
     publish();
   }
 
+  //숨쉬기마커 표시 & 쉼시간 키고 끄기
+  function setHighlightEnabled(enabled) {
+    highlightOn = Boolean(enabled);
+    highlight();
+    publish();
+    return highlightOn;
+  }
+
+  function toggleHighlight() {
+    return setHighlightEnabled(!highlightOn);
+  }
+
+  //형광펜만 키고 끄기 (꺼도 어절 이동은 계속함.)
+
+  function setBreathingEnabled(enabled) {
+    const nextValue = Boolean(enabled);
+    if (nextValue === breathingOn) return breathingOn;
+
+    if (status === 'playing') {
+      const elapsed = performance.now() - scheduledAt;
+      remainingReadMs = Math.max(0, scheduledReadMs - elapsed);
+      clearTimeout(timer);
+      timer = null;
+    }
+
+    breathingOn = nextValue;
+    wordTimes = calculateWordTimes();
+    for (const marker of markerElements.values()) marker.hidden = !breathingOn;
+
+    if (status === 'playing') {
+      const nextPauseMs = breathingOn ? pauses.get(index) ?? 0 : 0;
+      schedule(remainingReadMs, nextPauseMs);
+    } else if (status === 'paused') {
+      remainingPauseMs = breathingOn ? pauses.get(index) ?? 0 : 0;
+      remainingMs = remainingReadMs + remainingPauseMs;
+    }
+
+    publish();
+    return breathingOn;
+  }
+
+  function toggleBreathing() {
+    return setBreathingEnabled(!breathingOn);
+  }
+
   function destroy() {
     clearTimeout(timer);
     timer = null;
@@ -147,7 +237,17 @@ export function createPrompter({
 
   highlight();
   publish();
-  return { start, pause, resume, restart, destroy };
+  return {
+    start,
+    pause,
+    resume,
+    restart,
+    setHighlightEnabled,
+    setBreathingEnabled,
+    toggleHighlight,
+    toggleBreathing,
+    destroy,
+  };
 }
 
 // 담당: 편채영
