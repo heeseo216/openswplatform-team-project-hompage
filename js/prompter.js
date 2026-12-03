@@ -66,7 +66,7 @@ export function createPrompter({
     wordElements.forEach((element, i) => {
       const active = i === index && status === 'playing';
       element.classList.toggle('is-active', active);
-      // Keeps the highlight visible until the stylesheet adds the same active state.
+      // 스타일시트가 동일한 활성 상태를 추가할 때까지 하이라이트가 계속 표시되도록 함.
       element.style.backgroundColor = active ? '#ffffb0' : '';
       element.style.borderRadius = active ? '0.2em' : '';
     });
