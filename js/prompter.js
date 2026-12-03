@@ -150,3 +150,4 @@ export function createPrompter({
   return { start, pause, resume, restart, destroy };
 }
 
+// 담당: 편채영
