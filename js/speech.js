@@ -1,7 +1,5 @@
-// 담당: 신재연
-// 마이크, 음성 인식, 음절 추정
-
 // 담당: 편채영
+// Web Speech API 기반 실시간 음성 인식 및 자동 재연결
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 let recognition = null;
@@ -10,13 +8,7 @@ let isUserStopped = false;
 let finalTranscript = '';
 let restartTimer = null;
 
-/**
- * 음성 인식 모듈 초기화
- * @param {Object} callbacks
- * @param {Function} callbacks.onResult - ({ finalTranscript, interimTranscript, fullText }) => void
- * @param {Function} callbacks.onStatusChange - (status: 'listening' | 'stopped' | 'error', message: string) => void
- * @param {Function} callbacks.onError - (errorCode: string, message: string) => void
- */
+// 음성 인식 모듈 초기화 및 이벤트 콜백 등록
 export function initSpeech({ onResult, onStatusChange, onError } = {}) {
   if (!SpeechRecognition) {
     const msg = '이 브라우저는 음성 인식을 지원하지 않습니다. Chrome 또는 Edge를 사용해 주세요.';
@@ -99,6 +91,7 @@ export function initSpeech({ onResult, onStatusChange, onError } = {}) {
   return true;
 }
 
+// 음성 인식 시작
 export function startSpeech() {
   if (!recognition) {
     throw new Error('initSpeech()를 먼저 호출해야 합니다.');
@@ -111,6 +104,7 @@ export function startSpeech() {
   recognition.start();
 }
 
+// 음성 인식 중지
 export function stopSpeech() {
   if (!recognition) return;
 
@@ -121,10 +115,12 @@ export function stopSpeech() {
   }
 }
 
+// 최종 확정된 발화 텍스트 반환
 export function getFinalTranscript() {
   return finalTranscript.trim();
 }
 
+// 현재 음성 인식 동작 여부 반환
 export function isSpeechRunning() {
   return isListening;
 }
