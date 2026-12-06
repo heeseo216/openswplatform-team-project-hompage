@@ -1,11 +1,9 @@
-// 담당: 
-// 
-
 // 담당: 편채영
+// MediaPipe 기반 웹캠 아이컨택 추적 및 응시율 계산
 import {
   FaceLandmarker,
   FilesetResolver,
-} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.js';
+} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs';
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm';
 const MODEL_URL =
@@ -20,15 +18,14 @@ let totalSamples = 0;
 let contactSamples = 0;
 let consecutiveAwayCount = 0;
 
+// 시선 이탈 기준값, 샘플링 주기(ms), 경고 활성화 연속 이탈 횟수
 let options = {
-  threshold: 0.4,          // 시선 이탈 기준값 (낮을수록 엄격)
-  sampleIntervalMs: 250,   // 0.25초마다 측정
-  warningTriggerCount: 6,  // 연속 6회(1.5초) 이탈 시 경고 활성화
+  threshold: 0.4,
+  sampleIntervalMs: 250,
+  warningTriggerCount: 6,
 };
 
-/**
- * MediaPipe 모델 초기화 (최초 1회 호출)
- */
+// MediaPipe 얼굴 랜드마크 모델 초기화 (최초 1회 호출)
 export async function initGaze(customOptions = {}) {
   options = { ...options, ...customOptions };
 
@@ -48,13 +45,7 @@ export async function initGaze(customOptions = {}) {
   return true;
 }
 
-/**
- * 웹캠 실행 및 실시간 아이컨택 추적 시작
- * @param {HTMLVideoElement} videoElement - 웹캠 영상을 연결할 <video> 요소
- * @param {Object} callbacks
- * @param {Function} callbacks.onUpdate - ({ isLookingFront, isWarning, eyeContactRate, faceDetected }) => void
- * @param {Function} callbacks.onError - (errorMessage: string) => void
- */
+// 웹캠 실행 및 실시간 아이컨택 추적 시작
 export async function startGaze(videoElement, { onUpdate, onError } = {}) {
   if (!videoElement) {
     onError?.('웹캠을 표시할 video 요소가 없습니다.');
@@ -96,6 +87,7 @@ export async function startGaze(videoElement, { onUpdate, onError } = {}) {
   }
 }
 
+// 현재 비디오 프레임에서 정면 응시 여부 판별
 function runDetection(videoElement, onUpdate) {
   if (
     !faceLandmarker ||
@@ -150,14 +142,13 @@ function runDetection(videoElement, onUpdate) {
   });
 }
 
+// 누적 샘플 대비 정면 응시 비율(%) 계산
 function calculateRate() {
   if (totalSamples === 0) return 0;
   return Math.round((contactSamples / totalSamples) * 100);
 }
 
-/**
- * 웹캠 및 추적 종료
- */
+// 웹캠 스트림 및 시선 추적 종료
 export function stopGaze(videoElement) {
   clearInterval(detectTimer);
   detectTimer = null;
@@ -174,6 +165,7 @@ export function stopGaze(videoElement) {
   return getGazeSummary();
 }
 
+// 최종 아이컨택 통계 요약 반환
 export function getGazeSummary() {
   return {
     eyeContactRate: calculateRate(),
