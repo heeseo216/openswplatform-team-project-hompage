@@ -27,19 +27,14 @@ export function createPrompter({
     } else {
       words.push(token);
     }
-  }
+  } 
 
-  //문장부호 찾아 마커 추가.
+  // [수정] editor.js에서 전달받은 pauseMarkers만 반영
   const pauses = new Map();
-  words.forEach((word, wordIndex) => {
-    if (/[,.!?;:，。、！？；：…]+["'”’」』）\]]*$/u.test(word)) {
-      pauses.set(wordIndex, DEFAULT_PAUSE_MS); 
-    }
-  });
   if (Array.isArray(pauseMarkers)) {
     for (const marker of pauseMarkers) {
       const wordIndex = Number(marker?.afterWordIndex);
-      if (!Number.isInteger(wordIndex) || wordIndex < 0 || wordIndex >= words.length) continue;
+      if (!Number.isInteger(wordIndex) || wordIndex < 0 || wordIndex >= words.length - 1) continue;
       const duration = Number(marker.durationMs);
       pauses.set(wordIndex, Number.isFinite(duration) && duration >= 0 ? duration : DEFAULT_PAUSE_MS);
     }
@@ -249,5 +244,3 @@ export function createPrompter({
     destroy,
   };
 }
-
-// 담당: 편채영
