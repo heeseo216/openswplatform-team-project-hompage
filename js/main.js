@@ -108,6 +108,10 @@ function makePaceOptions() {
 }
 
 function handleSpeechResult(result) {
+  // 연습 화면을 떠난 뒤 도착하는 음성 인식 결과는 반영하지 않음
+  if (!currentData || practiceState !== 'running') {
+    return;
+  }
   const segment = result?.fullText || '';
   spokenText = [segmentTranscriptBase, segment].filter(Boolean).join(' ').trim();
   const paceResult = updatePace(spokenText);
@@ -414,6 +418,21 @@ function resetPractice() {
   showSection('script');
 }
 
+// 대본 또는 모드 선택으로 돌아가서 새 연습을 준비
+function leavePractice() {
+  // 타이머, 프롬프터, 마이크, 카메라 중단
+  // 입력 잠금 해제 및 임시 발화·시간 데이터 초기화
+  resetPractice();
+
+  // 이전 연습의 속도 측정 종료
+  stopPace();
+
+  // 이전 연습 화면으로 다시 연결되지 않도록 초기화
+  currentData = null;
+  lastPace = null;
+  lastResult = null;
+  lastSession = null;
+}
 function wireEvents() {
   const editor = window.PaceCueEditor;
   if (editor) editor.onReady = (data) => { preparePractice(data).catch((error) => {
@@ -433,19 +452,45 @@ function wireEvents() {
   },
 });
 
-  document.querySelectorAll('nav a').forEach((link) => {
-    link.addEventListener('click', (event) => {
+    // 상단의 대본 / 모드 선택 메뉴
+  document.querySelectorAll('nav a').forEach(function (link) {
+    link.addEventListener('click', function (event) {
       const id = link.getAttribute('href')?.slice(1);
-      if (!id) return;
+
       if (id === 'script' || id === 'mode') {
         event.preventDefault();
-        if (practiceState === 'running') pausePractice();
+
+        leavePractice();
         showSection(id);
       }
     });
   });
-  $('#prompter-mode-btn')?.addEventListener('click', () => { currentMode = 'prompter'; showSection('script'); });
-  $('#real-mode-btn')?.addEventListener('click', () => { currentMode = 'realtime'; showSection('script'); });
+
+  // 프롬프터 모드 선택
+  $('#prompter-mode-btn')?.addEventListener('click', function () {
+    leavePractice();
+
+    currentMode = 'prompter';
+
+    if (window.PaceCueEditor) {
+      window.PaceCueEditor.setMode('prompter');
+    }
+
+    showSection('script');
+  });
+
+  // 실전 모드 선택
+  $('#real-mode-btn')?.addEventListener('click', function () {
+    leavePractice();
+
+    currentMode = 'realtime';
+
+    if (window.PaceCueEditor) {
+      window.PaceCueEditor.setMode('realtime');
+    }
+
+    showSection('script');
+  });
 
   $('#practice-start-btn')?.addEventListener('click', startPractice);
   $('#practice-pause-btn')?.addEventListener('click', () => practiceState === 'running' ? pausePractice() : resumePractice());
