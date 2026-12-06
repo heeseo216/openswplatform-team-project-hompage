@@ -3,7 +3,7 @@
 
 import './editor.js';
 import { createPrompter } from './prompter.js';
-import { initSpeech, startSpeech, stopSpeech, getFinalTranscript } from './speech.js';
+import { initSpeech, startSpeech, stopSpeech, getFinalTranscript, bindMicrophoneConsent } from './speech.js';
 import { initPace, startPace, updatePace, stopPace, getPaceGraphData, getPaceRatios } from './pace.js';
 import { summarizeScriptFlow, analyzePresentation } from './match.js';
 import { getSettings, getApiKey, saveSession, getSessions } from './storage.js';
@@ -421,6 +421,17 @@ function wireEvents() {
     editor.showMessage(error.message || '연습 화면을 준비하지 못했습니다.');
     setEditorLocked(false);
   }); };
+
+  bindMicrophoneConsent('#microphone-consent', {
+  onGrant: () => {
+    setStatus('mic-status', '마이크 준비 완료');
+    setStatus('real-mic-status', '마이크 준비 완료');
+  },
+  onUncheck: () => {
+    setStatus('mic-status', '마이크 미사용');
+    setStatus('real-mic-status', '마이크 미사용');
+  },
+});
 
   document.querySelectorAll('nav a').forEach((link) => {
     link.addEventListener('click', (event) => {
